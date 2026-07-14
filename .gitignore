@@ -1,1 +1,3 @@
 activate_env.sh
+pyproject.toml
+checkpoints/
