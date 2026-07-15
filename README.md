@@ -1,9 +1,48 @@
 # Perturbation-based xAI Choices for Flood Detection from SAR Images
 
 This repository contains the official Pytorch implementation of the paper:
-"On the Disagreement in Perturbation-based xAI - Benchmarking Perturbation Choices for Flood Detection from SAR Images"
+"On the Disagreement in Perturbation-based xAI - Benchmarking Perturbation Choices for Flood Detection from SAR Images".
 
-![Disagreement among explanations](figures/disagreemet.png)
+The code supports training and evaluating semantic-segmentation models, generating perturbation-based relevance maps under different region definitions and replacement strategies, and comparing the resulting explanations through complementary quantitative and qualitative analyses.
+
+## Disagreement among explanations
+
+Perturbation-based explanation methods estimate the relevance of an input region by modifying that region and measuring how strongly the model prediction changes. However, the resulting attribution map strongly depends on the perturbation operator, which is defined by two central parameters:
+1. the patch geomtery, i.e., the size and shape of the perturbed region, and
+2. the replacement strategy. 
+
+<p align="center">
+  <img src="figures/disagreement.png"
+       alt="Disagreement among explanations"
+       width="70%">
+</p>
+
+This repository provides a unified framework for systematically varying these choices and studying how they affect the resulting explanations.
+
+## Implementation
+
+The implementation includes:
+- two segmentation models: **U-Net** and **SegFormer**;
+- a sample image from the**Sen1Floods11** SAR flood-mapping dataset;
+- perturbation operator definitions:
+    - patch geometry: square windows and superpixel segments, varying in size and overlap (square windows only)
+    - replacement strategies: 
+        - deterministic: constant value, min, max, class mean;
+        - stochastic: stochastic constant replacement, patch substitution, pixel shuffling;
+- the pertrubation pipeline:
+    - forward a sample image and a locally perturebed version of it through the network;
+    - compute the difference for the target class probability (original image - perturbed image);
+    - define an attribution area, currently the target class;
+    - average the probability difference over the attribution area;
+    - assign the resulting relevance score to the perturbed region;
+    - assemble all regional scores into a full-resolution relevance map;
+- a relevance distribution analysis;
+- an incremental deleteion-based evaluation; 
+- a relevance and image feature analysis using t-SNE;
+- a prediction and training-convergence visualization.
+
+
+
 
 ## Citation
 
