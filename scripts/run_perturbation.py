@@ -50,13 +50,13 @@ def get_arguments():
     p = argparse.ArgumentParser(description="Perturbation-based XAI runner.")
  
     # data & model
-    p.add_argument("--dataset-path", default="/ste/rnd/Flood_Datasets/sen1floods11/v1.1/")
+    p.add_argument("--dataset-path")
     p.add_argument("--split-csv", default="flood_test_data.csv")
     p.add_argument("--model", required=True, choices=["unet", "segformer"])
     p.add_argument("--variant", default="", help="SegFormer variant, e.g. B1")
     p.add_argument("--checkpoint", required=True, help="path to the .pt state_dict")
     p.add_argument("--gpu", type=int, default=0)
-    p.add_argument("--results-dir", default="/ste/rnd/User/schl_a6/occlusion_paper/review/old_unet")
+    p.add_argument("--results-dir")
     p.add_argument("--limit", type=int, default=None,
                    help="only process the first N images (debugging)")
     p.add_argument("--indices", type=int, nargs="+", default=None,

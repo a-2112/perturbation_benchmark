@@ -47,7 +47,7 @@ def get_arguments():
     p = argparse.ArgumentParser(description="Incremental deletion evaluation.")
  
     # data & model
-    p.add_argument("--dataset-path", default="/ste/rnd/Flood_Datasets/sen1floods11/v1.1/")
+    p.add_argument("--dataset-path")
     p.add_argument("--split-csv", default="flood_test_data.csv")
     p.add_argument("--model", required=True, choices=["unet", "segformer"])
     p.add_argument("--variant", default="", help="SegFormer variant, e.g. B2")
@@ -55,10 +55,8 @@ def get_arguments():
     p.add_argument("--gpu", type=int, default=0)
  
     # image selection
-    p.add_argument("--subset", type=int, default=None, choices=[0, 1, 2, 3, 4],
-                   help="use a predefined cluster subset")
-    p.add_argument("--indices", type=int, nargs="+", default=None,
-                   help="explicit image indices to evaluate")
+    p.add_argument("--subset", type=int, default=None, choices=[0, 1, 2, 3, 4], help="use a predefined cluster subset")
+    p.add_argument("--indices", type=int, nargs="+", default=None, help="explicit image indices to evaluate")
  
     # relevance maps (one entry per strategy to compare)
     p.add_argument("--relevance-maps", nargs="+", required=True,

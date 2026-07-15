@@ -20,8 +20,8 @@ def get_arguments():
     parser.add_argument("--epochs", default=100, type=int)
     parser.add_argument("--batch-size", default=8, type=int)
 
-    parser.add_argument("--dataset-path", default="/ste/rnd/Flood_Datasets/sen1floods11/v1.1/")
-    parser.add_argument("--results-dir", default="results/",)
+    parser.add_argument("--dataset-path")
+    parser.add_argument("--results-dir")
     parser.add_argument("--checkpoint-dir", default="checkpoints/")
     parser.add_argument("--gpu", default=1, type=int)
     parser.add_argument("--num-workers", default=1, type=int)

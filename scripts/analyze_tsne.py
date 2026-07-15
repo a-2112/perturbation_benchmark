@@ -26,7 +26,7 @@ def get_arguments():
     p = argparse.ArgumentParser(description="t-SNE analysis of relevance and water-shape features.")
  
     # data & model
-    p.add_argument("--dataset-path", default="/ste/rnd/Flood_Datasets/sen1floods11/v1.1/")
+    p.add_argument("--dataset-path")
     p.add_argument("--split-csv", default="flood_test_data.csv")
     p.add_argument("--model", required=True, choices=["unet", "segformer"])
     p.add_argument("--variant", default="", help="SegFormer variant, e.g. B2")

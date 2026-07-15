@@ -62,7 +62,7 @@ def get_arguments():
     p = argparse.ArgumentParser(description="Distance-to-edge vs relevance histograms.")
  
     # data & model (for the predicted mask -> distance transform)
-    p.add_argument("--dataset-path", default="/ste/rnd/Flood_Datasets/sen1floods11/v1.1/")
+    p.add_argument("--dataset-path")
     p.add_argument("--split-csv", default="flood_test_data.csv")
     p.add_argument("--model", required=True, choices=["unet", "segformer"])
     p.add_argument("--variant", default="")
@@ -71,12 +71,10 @@ def get_arguments():
     p.add_argument("--attribution-class", default="water")
  
     # where the relevance .npy maps live, and which ones to read
-    p.add_argument("--results-dir", default="/ste/rnd/User/schl_a6/occlusion_paper/review")
+    p.add_argument("--results-dir")
     p.add_argument("--patch", default="quadratic", choices=["quadratic", "superpixel"])
-    p.add_argument("--strategies", nargs="+",
-                   default=["class_mean", "min", "shuffle", "neighbor", "external"])
-    p.add_argument("--tag", required=True,
-                   help="filename tag used by run_perturbation, e.g. w32_s32 or medium")
+    p.add_argument("--strategies", nargs="+", default=["class_mean", "min", "shuffle", "neighbor", "external"])
+    p.add_argument("--tag", required=True, help="filename tag used by run_perturbation, e.g. w32_s32 or medium")
  
     # subset selection: indices > subset > all
     p.add_argument("--indices", type=int, nargs="+", default=None)
@@ -86,7 +84,7 @@ def get_arguments():
     # histogram + output
     p.add_argument("--distance-bins", type=int, default=75)
     p.add_argument("--relevance-bins", type=int, default=75)
-    p.add_argument("--out-dir", default="/ste/rnd/User/schl_a6/occlusion_paper/review/distance_results")
+    p.add_argument("--out-dir")
     p.add_argument("--title", default="Relevance vs distance to the water edge")
  
     return p.parse_args()
