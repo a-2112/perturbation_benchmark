@@ -1,7 +1,10 @@
 import os
+os.environ.setdefault("MKL_NUM_THREADS", "5")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "5")
+os.environ.setdefault("OMP_NUM_THREADS", "5")
+
 import numpy as np
 import torch
- 
 import argparse
  
 from perturbation_benchmark.data.sen1floods11 import load_flood_data
@@ -53,13 +56,9 @@ def main():
  
     # ── Load test data ────────────────────────────────────────────────────────
     print("\nLoading test data ...")
-    test_data, test_filenames = load_flood_data(
-        args.dataset_path, "flood_test_data.csv", "Test")
+    test_data, test_filenames = load_flood_data(args.dataset_path, "flood_test_data.csv", "Test")
     test_dataset = InMemoryDataset(test_data, preprocess_eval_data)
-    test_loader  = torch.utils.data.DataLoader(
-        test_dataset, batch_size=args.batch_size, shuffle=False,
-        num_workers=args.num_workers, pin_memory=True
-    )
+    test_loader  = torch.utils.data.DataLoader(test_dataset, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers, pin_memory=True)
  
     # ── Evaluate ──────────────────────────────────────────────────────────────
     print("Evaluating ...")
@@ -69,23 +68,21 @@ def main():
     # ── Convergence plot ──────────────────────────────────────────────────────
     if os.path.exists(stats_path):
         stats = np.load(stats_path, allow_pickle=True).item()
-        generate_convergence_plots(
-            train_stats=stats["train"],
-            val_stats=stats["val"],
-            save_directory=results_dir,
-            run_name=model_name
-        )
+        generate_convergence_plots(train_stats=stats["train"], 
+                                   val_stats=stats["val"], 
+                                   save_directory=results_dir, 
+                                   run_name=model_name,)
     else:
         print(f"No training stats found at {stats_path} — skipping convergence plot.")
         print(f"(Stats are saved automatically during training in main.py)")
  
     # ── Save prediction images ────────────────────────────────────────────────
-    test_preds = np.argmax(test_outputs, axis=1)   # (N, H, W)
+    test_preds = np.argmax(test_outputs, axis=1)
     save_prediction_images(test_data, test_preds,
                            save_directory=pred_dir,
                            save_sar=False,
                            save_label=False,
-                           save_pred=True)
+                           save_pred=True,)
  
  
 if __name__ == "__main__":

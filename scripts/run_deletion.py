@@ -1,17 +1,3 @@
-"""
-Incremental deletion evaluation runner.
- 
-Replaces the three separate w2 evaluation scripts with a single CLI tool
-that works with both UNet and SegFormer.
- 
-Two-step process:
-  1. (optional) Perturbation calibration: find the best imputation scale per image
-  2. Incremental deletion: progressively delete the most relevant pixels and measure Dice
- 
-For class_conditional imputation, calibration is unnecessary (scale=1.0 is correct),
-so step 1 is skipped by default. Use --calibrate to enable it.
-"""
- 
 import os
 os.environ.setdefault("MKL_NUM_THREADS", "5")
 os.environ.setdefault("NUMEXPR_NUM_THREADS", "5")
@@ -19,7 +5,6 @@ os.environ.setdefault("OMP_NUM_THREADS", "5")
  
 import argparse
 from collections import defaultdict
- 
 import numpy as np
 import torch
 import cv2
@@ -29,22 +14,11 @@ from perturbation_benchmark.data.sen1floods11 import load_normalized_flood_split
 from perturbation_benchmark.evaluation.imputation import Impute
 from perturbation_benchmark.evaluation.dice import DiceScore
 from perturbation_benchmark.evaluation.incremental_deletion import IncrementalDeletion, PerturbationTester
- 
-CLASSES_DICT = {0: "background", 1: "water"}
- 
-# Cluster subsets (from t-SNE analysis)
-SUBSETS = {
-    0: [5, 10, 11, 18, 23, 26, 32, 62, 65, 68],
-    1: [12, 30, 35, 36, 37, 42, 43, 44, 46, 53, 63, 74, 75, 85],
-    2: [4, 15, 16, 19, 20, 34, 38, 39, 40, 41, 45, 50, 51, 55, 56, 58, 59, 64, 66, 76, 83],
-    3: [0, 1, 3, 6, 14, 24, 27, 28, 29, 33, 47, 48, 54, 57, 61, 67,
-        69, 70, 71, 72, 73, 77, 78, 79, 80, 81, 82, 84, 86, 87, 88],
-    4: [2, 7, 8, 9, 13, 17, 21, 22, 25, 31, 52, 60],
-}
- 
+from perturbation_benchmark.config import CLASSES_DICT, SUBSETS
+
  
 def get_arguments():
-    p = argparse.ArgumentParser(description="Incremental deletion evaluation.")
+    p = argparse.ArgumentParser()
  
     # data & model
     p.add_argument("--dataset-path")
@@ -53,42 +27,30 @@ def get_arguments():
     p.add_argument("--variant", default="", help="SegFormer variant, e.g. B2")
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--gpu", type=int, default=0)
+    p.add_argument("--classes-dict", default=None,)
  
     # image selection
-    p.add_argument("--subset", type=int, default=None, choices=[0, 1, 2, 3, 4], help="use a predefined cluster subset")
+    p.add_argument("--subset", type=int, default=None, choices=sorted(SUBSETS), help="use a predefined cluster subset")
     p.add_argument("--indices", type=int, nargs="+", default=None, help="explicit image indices to evaluate")
  
     # relevance maps (one entry per strategy to compare)
-    p.add_argument("--relevance-maps", nargs="+", required=True,
-                   help="paths to relevance map .npy files or directories, "
-                        "e.g. path/to/class_mean.npy path/to/shuffle.npy")
-    p.add_argument("--method-names", nargs="+", default=None,
-                   help="display names for each relevance map (same order). "
-                        "Defaults to filenames.")
-    p.add_argument("--window-size", type=int, default=None,
-                   help="filter per-image .npy files by window size")
-    p.add_argument("--stride", type=int, default=None,
-                   help="filter per-image .npy files by stride")
+    p.add_argument("--relevance-maps", nargs="+", required=True, help="paths to relevance map .npy files or directories, " "e.g. path/to/class_mean.npy path/to/shuffle.npy")
+    p.add_argument("--method-names", nargs="+", default=None, help="display names for each relevance map. ")
+    p.add_argument("--window-size", type=int, default=None)
+    p.add_argument("--stride", type=int, default=None)
  
     # imputation
-    p.add_argument("--imputation", default="class_conditional",
-                   choices=["gaussian", "class_conditional", "constant", "blur"])
-    p.add_argument("--scale", type=float, default=1.0,
-                   help="imputation scale (ignored if --calibrate is set)")
+    p.add_argument("--imputation", default="class_conditional", choices=["gaussian", "class_conditional", "constant", "blur"])
+    p.add_argument("--scale", type=float, default=1.0, help="imputation scale (ignored if --calibrate is set)")
  
     # calibration (optional)
-    p.add_argument("--calibrate", action="store_true",
-                   help="run perturbation calibration to find best scale per image")
-    p.add_argument("--calibration-scales", type=float, nargs="+",
-                   default=[0.5, 1, 2, 4, 7, 10],
-                   help="scales to test during calibration")
+    p.add_argument("--calibrate", action="store_true", help="run perturbation calibration to find best scale per image")
+    p.add_argument("--calibration-scales", type=float, nargs="+", default=[0.5, 1, 2, 4, 7, 10])
     p.add_argument("--calibration-samples", type=int, default=10)
  
     # deletion params
-    p.add_argument("--percentage-range", type=float, nargs=3, default=[0, 1, 21],
-                   help="start stop n_steps for deletion percentages")
-    p.add_argument("--random-samples", type=int, default=10,
-                   help="random seeds for Monte Carlo averaging")
+    p.add_argument("--percentage-range", type=float, nargs=3, default=[0, 1, 21], help="start stop n_steps for deletion percentages")
+    p.add_argument("--random-samples", type=int, default=10, help="random seeds for Monte Carlo averaging")
  
     # output
     p.add_argument("--out-dir", required=True)
@@ -97,10 +59,6 @@ def get_arguments():
  
  
 def load_single_relevance(path, selection, image_size=512, window_size=None, stride=None):
-    """
-    Load relevance maps from a stacked .npy file or a directory of per-image files.
-    Returns (len(selection), 1, H, W) numpy array, indexed to match selection order.
-    """
     if os.path.isfile(path):
         maps = np.load(path)
         maps = maps[selection]
@@ -113,7 +71,6 @@ def load_single_relevance(path, selection, image_size=512, window_size=None, str
         if not npy_files:
             raise FileNotFoundError(f"No matching .npy files in {path}")
  
-        # Parse image index from filename (e.g. relmap_046_w32_s32.npy -> 46)
         def parse_index(filename):
             parts = filename.replace(".npy", "").split("_")
             for part in parts:
@@ -136,12 +93,10 @@ def load_single_relevance(path, selection, image_size=512, window_size=None, str
             maps_list.append(np.load(os.path.join(path, index_to_file[idx])))
         maps = np.stack(maps_list)
  
-    # Resize if needed
     if maps.shape[-1] != image_size or maps.shape[-2] != image_size:
         maps = np.stack([cv2.resize(m, (image_size, image_size),
                                     interpolation=cv2.INTER_NEAREST) for m in maps])
  
-    # Add channel dim: (N, H, W) -> (N, 1, H, W)
     if maps.ndim == 3:
         maps = maps[:, np.newaxis, :, :]
  
@@ -163,7 +118,7 @@ def main():
     if args.indices is not None:
         selection = args.indices
     elif args.subset is not None:
-        selection = SUBSETS[args.subset]
+        selection = list(SUBSETS[args.subset])
     else:
         selection = list(range(len(all_images)))
  
@@ -298,3 +253,4 @@ def main():
  
 if __name__ == "__main__":
     main()
+    
