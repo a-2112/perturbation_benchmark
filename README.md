@@ -46,7 +46,7 @@ The implementation includes:
 ## Citation
 
 If you would like to cite this repository, please cite the paper:
-'''
+```
 @misc{schlegel2026disagreementperturbationbasedxai,
       title={On the Disagreement in Perturbation-based xAI -- Benchmarking Perturbation Choices for Flood Detection from SAR Images}, 
       author={Anastasia Schlegel and Ronny Hänsch},
@@ -56,4 +56,4 @@ If you would like to cite this repository, please cite the paper:
       primaryClass={cs.CV},
       url={https://arxiv.org/abs/2607.14743}, 
 }
-'''
+```
